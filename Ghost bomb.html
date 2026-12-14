@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost bomb</title>
+<meta name="claude:search" content="A warm-up game for practising English silent letters. Two players take turns flipping 16 ghost cards, read a sentence with one highlighted word, say it without the silent letter and score points, but a hidden bomb wipes the player's points. A second tab has short tongue twisters full of silent letters. Dark purple look with red silent letters; like a minesweeper or memory card game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* One centred column: night-blue field, pale ghost cards, red = silent letter */
+  --night:#1B1736; --night2:#282252; --line:#3B3470; --text:#EEEAFF; --muted:#B4ADE0;
+  --ghost:#F6F2FF; --ghost-edge:#D8CEF6; --ink:#2A2450; --ink-soft:#5B5388;
+  --red:#D5324F; --red-dark:#FF8BA0; --spark:#FFB547; --good:#1F7A59; --mint:#7FE3B7;
+  --display:'Fredoka','Trebuchet MS',system-ui,sans-serif; --body:'Nunito',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--night) radial-gradient(circle at 15% -10%,#38307a 0,transparent 55%);color:var(--text);font:400 1rem/1.5 var(--body);min-height:100%}
+h1,h2,p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--spark);outline-offset:2px}
+.w{white-space:nowrap}
+.si{display:inline-block;color:var(--red);transition:transform .7s ease,opacity .7s ease}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ghost" viewBox="0 0 64 72">
+    <path d="M8 66V30C8 14 19 4 32 4s24 10 24 26v36l-8-7-8 7-8-7-8 7-8-7z" fill="#CBBEF3"/>
+    <circle cx="24" cy="30" r="4.5" fill="#2A2450"/><circle cx="40" cy="30" r="4.5" fill="#2A2450"/>
+    <ellipse cx="32" cy="42" rx="4" ry="5" fill="#2A2450"/>
+  </symbol>
+  <symbol id="bomb" viewBox="0 0 64 64">
+    <circle cx="28" cy="38" r="20" fill="#2A2450" stroke="#8F83D6" stroke-width="2"/>
+    <circle cx="21" cy="31" r="5" fill="#6A5EB5"/>
+    <path d="M40 22q8-10 15-9" stroke="#FFB547" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M56 6l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#FFB547"/>
+  </symbol>
+</svg>
+
+<style>
+.wrap{max-width:640px;margin:0 auto;padding:28px 16px 56px;display:flex;flex-direction:column;gap:20px}
+.top{display:flex;flex-direction:column;gap:10px}
+.kick{font:700 .78rem/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{font:700 clamp(2.6rem,10vw,3.8rem)/1 var(--display);letter-spacing:-.01em}
+h1 .si{color:var(--red-dark);opacity:.32;transform:translateY(-.12em) rotate(-8deg)}
+.lede{color:var(--muted);max-width:46ch}
+.tabs{display:flex;gap:8px;margin-top:6px}
+.tab{background:transparent;border:2px solid var(--line);border-radius:999px;padding:8px 18px;font-weight:800}
+.tab[aria-selected="true"]{background:var(--ghost);border-color:var(--ghost);color:var(--ink)}
+</style>
+<div class="wrap">
+  <header class="top">
+    <h1>G<span class="si">h</span>ost bomb</h1>
+    <p class="lede">Ghost letters: we write them, but we don't say them. Pick a card, read the word, and keep away from the bombs.</p>
+    <nav class="tabs" role="tablist" aria-label="Activities">
+      <button class="tab" role="tab" id="t-game" data-tab="game" aria-selected="true">Bomb game</button>
+      <button class="tab" role="tab" id="t-twisters" data-tab="twisters" aria-selected="false">Ghost twisters</button>
+    </nav>
+  </header>
+
+  <main>
+  <style>
+  .board-head{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .pl{position:relative;background:var(--night2);border:2px solid var(--line);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;transition:border-color .2s,box-shadow .2s}
+  .pl.on{border-color:var(--spark);box-shadow:0 0 0 4px rgba(255,181,71,.18)}
+  .pl input{background:transparent;border:0;border-bottom:2px dashed transparent;color:var(--text);font:700 1.05rem/1.3 var(--body);width:100%;padding:0}
+  .pl input:hover,.pl input:focus{border-bottom-color:var(--line)}
+  .score{font:700 2.8rem/1 var(--display);font-variant-numeric:tabular-nums}
+  .turn{font:800 .72rem/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--spark)}
+  .gain{position:absolute;right:14px;top:10px;font:700 1.4rem/1 var(--display);color:var(--mint);animation:rise 1.1s ease-out forwards;pointer-events:none}
+  @keyframes rise{from{opacity:1;transform:translateY(8px)}to{opacity:0;transform:translateY(-26px)}}
+  .pl.shake{animation:shake .5s}
+  @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  .status{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px 16px;align-items:baseline}
+  .say{font:600 1.1rem/1.35 var(--body)}
+  .say b{font-family:var(--display);font-weight:600;color:var(--spark)}
+  .say em{font-style:normal;color:var(--mint);font-weight:800}
+  .count{display:flex;gap:14px;color:var(--muted);font-weight:700;font-size:.9rem;align-items:center}
+  .count svg{width:20px;height:20px;vertical-align:-5px;margin-right:4px}
+  .board{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .tile{position:relative;aspect-ratio:1/1.08;border-radius:16px;border:0;background:var(--ghost);color:var(--ink);display:flex;align-items:center;justify-content:center;transition:transform .15s,box-shadow .15s;box-shadow:0 5px 0 var(--ghost-edge)}
+  button.tile:hover{transform:translateY(-3px);box-shadow:0 8px 0 var(--ghost-edge)}
+  button.tile:active{transform:translateY(2px);box-shadow:0 2px 0 var(--ghost-edge)}
+  .tile .gh{width:52%;height:auto}
+  .tile .num{position:absolute;left:9px;top:6px;font:700 1rem/1 var(--display);color:var(--ink-soft)}
+  .tile.done{background:transparent;border:2px dashed var(--line);box-shadow:none;flex-direction:column;gap:2px}
+  .tile.done .dw{font:600 clamp(.7rem,2.8vw,1.05rem)/1.1 var(--display);color:var(--muted)}
+  .tile.done .si{color:var(--red-dark);opacity:.45}
+  .tile.done .ok{color:var(--mint);font-weight:800}
+  .tile.boomed{background:transparent;border:2px dashed var(--line);box-shadow:none;font-size:2rem}
+  .tools{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+  .pill{background:transparent;border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:800;font-size:.92rem}
+  .pill:hover{border-color:var(--muted)}
+  .pill[aria-pressed="true"]{background:var(--night2);border-color:var(--mint);color:var(--mint)}
+  .notes{background:var(--night2);border-radius:16px;padding:14px 18px;color:var(--muted)}
+  .notes summary{cursor:pointer;font-weight:800;color:var(--text)}
+  .notes ul{margin:10px 0 0;padding-left:1.1em;display:flex;flex-direction:column;gap:6px}
+  #p-game{display:flex;flex-direction:column;gap:16px}
+  .side{display:contents}
+  .board-head{order:1}.status{order:2}.boardcol{order:3}.tools{order:4}.notes{order:5}
+  #p-game[hidden],#p-twisters[hidden]{display:none}
+  @media (min-width:820px){
+    html,body{height:100%}
+    body{overflow:hidden}
+    .wrap{max-width:960px;height:100%;padding:16px 24px;display:grid;grid-template-columns:360px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:32px;row-gap:14px}
+    .top{grid-column:1;grid-row:1;gap:6px}
+    h1{font-size:2.6rem}
+    .lede{font-size:.92rem;line-height:1.4}
+    .tabs{margin-top:2px}
+    main,#p-game{display:contents}
+    #p-game[hidden]{display:none}
+    .side{display:flex;flex-direction:column;gap:14px;grid-column:1;grid-row:2;min-height:0;overflow-y:auto;padding:4px 6px 4px 4px}
+    .board-head,.status,.tools,.notes{order:0}
+    .pl{padding:8px 12px}
+    .score{font-size:2.2rem}
+    .boardcol{grid-column:2;grid-row:1/3;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px}
+    .board{height:100%;max-width:100%;aspect-ratio:1/1;grid-template-rows:repeat(4,1fr)}
+    .tile{aspect-ratio:auto;height:100%}
+    .tile .gh{width:auto;height:52%}
+    #p-twisters{grid-column:2;grid-row:1/3;overflow-y:auto;min-height:0;padding:6px}
+    #p-twisters .twhead{margin-bottom:10px}#p-twisters .twlist{gap:10px}#p-twisters .tw{padding:12px 16px;gap:8px}#p-twisters .twt{font-size:1.3rem}#p-twisters .step{padding:4px 14px}
+  }
+  </style>
+  <section id="p-game" aria-label="Bomb game">
+    <div class="side">
+    <div class="board-head">
+      <div class="pl" id="pl0"><input id="pn0" maxlength="12" value="Student" aria-label="Player 1 name"><span class="score" id="sc0">0</span><span class="turn" id="turn0">Your turn</span></div>
+      <div class="pl" id="pl1"><input id="pn1" maxlength="12" value="Teacher" aria-label="Player 2 name"><span class="score" id="sc1">0</span><span class="turn" id="turn1" hidden>Your turn</span></div>
+    </div>
+    <div class="status">
+      <p class="count"><span><svg aria-hidden="true"><use href="#ghost"/></svg><span id="wLeft">13</span> words</span><span><svg aria-hidden="true"><use href="#bomb"/></svg><span id="bLeft">3</span> bombs</span></p>
+    </div>
+    <div class="tools">
+      <button class="pill" id="newGame" type="button">New game</button>
+      <button class="pill" id="hardBtn" type="button" aria-pressed="false" title="Hide the red letters until Show the sound">Hard mode</button>
+      <button class="pill" id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+    </div>
+    <details class="notes">
+      <summary>Teacher notes</summary>
+      <ul>
+        <li>Highlighted word said right: +10. The whole sentence read right: +15. Not yet: the card stays on the board for later.</li>
+        <li>A bomb sets that player's score to 0 and the card is gone. Both players can lose everything, so the lead never feels safe.</li>
+        <li>Show the sound makes the red letter fade and shows how the word is said.</li>
+        <li>Hard mode hides the red letters until Show the sound. Use it for a second round.</li>
+        <li>About 7 minutes for one game. Finish with two twisters.</li>
+      </ul>
+    </details>
+    </div>
+    <div class="boardcol"><div class="board" id="board"></div></div>
+  </section>
+
+  <style>
+  .twlist{display:flex;flex-direction:column;gap:14px;margin-top:4px}
+  .twhead{color:var(--muted);margin-bottom:14px;max-width:48ch}
+  .tw{background:var(--ghost);color:var(--ink);border-radius:20px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 5px 0 var(--ghost-edge)}
+  .twt{font:600 clamp(1.35rem,5vw,1.8rem)/1.3 var(--display)}
+  .steps{display:flex;flex-wrap:wrap;gap:8px}
+  .step{background:transparent;border:2px solid var(--ghost-edge);color:var(--ink);border-radius:999px;padding:6px 16px;font-weight:800}
+  .step[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:#fff}
+  .tw.done{box-shadow:0 5px 0 var(--mint)}
+  </style>
+  <section id="p-twisters" aria-label="Ghost twisters" hidden>
+    <p class="twhead">Say each one three times: slow, normal, fast. Don't say the red letters.</p>
+    <div class="twlist" id="twlist"></div>
+  </section>
+  </main>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(14,11,32,.72);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;z-index:10}
+.sheet[hidden]{display:none}
+.panel{background:var(--ghost);color:var(--ink);border-radius:26px;padding:26px 24px 24px;width:100%;max-width:520px;display:flex;flex-direction:column;gap:14px;box-shadow:0 12px 0 var(--ghost-edge);animation:pop .22s ease-out}
+@keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+.who{display:flex;align-items:center;gap:8px;font:800 .8rem/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--spark)}
+.dot.d1{background:#7C6AE8}
+.hint{color:var(--ink-soft);font-weight:600}
+.word{font:700 clamp(2.8rem,13vw,4.6rem)/1.05 var(--display);text-align:center;padding:6px 0 2px;overflow-wrap:anywhere}
+.hard .panel:not(.reveal) .si{color:inherit}
+.panel.reveal .si{color:var(--red);opacity:.22;transform:translateY(-12px) rotate(-10deg)}
+.snd{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.ipa{font:600 1.35rem/1.2 var(--body);color:var(--ink)}
+.rule{color:var(--red);font-weight:800}
+.sent{background:#ECE5FF;border-radius:16px;padding:12px 16px;display:flex;flex-direction:column;gap:4px}
+.bonus{font:800 .72rem/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+.st{font:600 1.35rem/1.35 var(--display)}
+.sentence{font:600 clamp(1.7rem,7vw,2.4rem)/1.5 var(--display);text-align:center;padding:4px 0}
+mark.target{background:#FFE08A;color:var(--ink);border-radius:10px;padding:0 .22em}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.btn{border-radius:14px;border:2px solid var(--ink);background:transparent;color:var(--ink);padding:12px 14px;font-weight:800;text-align:center}
+.btn:hover{background:#ECE5FF}
+.btn.solid{background:var(--ink);color:#fff}
+.btn.solid:hover{background:#3b3375}
+.btn.good{background:var(--good);border-color:var(--good);color:#fff}
+.btn.good:hover{background:#18694c}
+.acts .again{grid-column:1/-1}
+.panel.boomp{align-items:center;text-align:center}
+.burst{font-size:5.5rem;line-height:1;animation:blast .6s ease-out}
+@keyframes blast{0%{transform:scale(.2) rotate(-20deg)}60%{transform:scale(1.3) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
+.panel h2{font:700 2.4rem/1 var(--display)}
+.panel.boomp h2{color:var(--red)}
+.big{font:600 1.3rem/1.35 var(--body)}
+.final{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.final div{background:#ECE5FF;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px}
+.final b{font:700 2.2rem/1 var(--display)}
+.final span{font-weight:800;color:var(--ink-soft)}
+.endacts{display:grid;gap:10px;width:100%}
+</style>
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true" aria-live="polite"></div></div>
+
+<script>
+(function(){
+var POOL=[
+ {m:'[k]nife',ipa:'naɪf',s:'W[h]ere is the [k]nife?',g:'kn'},
+ {m:'[k]nee',ipa:'niː',s:'I hurt my [k]nee.',g:'kn'},
+ {m:'[k]nock',ipa:'nɒk',s:'Please [k]nock at the door.',g:'kn'},
+ {m:'[k]now',ipa:'nəʊ',s:'I [k]now this word!',g:'kn'},
+ {m:'[w]rite',ipa:'raɪt',s:'[W]rite your name.',g:'wr'},
+ {m:'[w]rong',ipa:'rɒŋ',s:'No, that is [w]rong.',g:'wr'},
+ {m:'clim[b]',ipa:'klaɪm',s:'I can clim[b] a tree.',g:'mb'},
+ {m:'com[b]',ipa:'kəʊm',s:'W[h]ere is my com[b]?',g:'mb'},
+ {m:'lam[b]',ipa:'læm',s:'The lam[b] is small.',g:'mb'},
+ {m:'thum[b]',ipa:'θʌm',s:'This is my thum[b].',g:'mb'},
+ {m:'ni[gh]t',ipa:'naɪt',s:'Good ni[gh]t!',g:'gh'},
+ {m:'li[gh]t',ipa:'laɪt',s:'Turn on the li[gh]t.',g:'gh'},
+ {m:'ri[gh]t',ipa:'raɪt',s:'You are ri[gh]t!',g:'gh'},
+ {m:'ei[gh]t',ipa:'eɪt',s:'I get up at ei[gh]t.',g:'gh'},
+ {m:'hi[gh]',ipa:'haɪ',s:'The tree is hi[gh].',g:'gh'},
+ {m:'w[h]ite',ipa:'waɪt',s:'The cat is w[h]ite.',g:'wh'},
+ {m:'w[h]ale',ipa:'weɪl',s:'A w[h]ale is big.',g:'wh'},
+ {m:'w[h]at',ipa:'wɒt',s:'W[h]at is this?',g:'wh'},
+ {m:'w[h]ere',ipa:'weə',s:'W[h]ere are my keys?',g:'wh'},
+ {m:'w[h]en',ipa:'wen',s:'W[h]en are the holidays?',g:'wh'},
+ {m:'w[h]y',ipa:'waɪ',s:'W[h]y not?',g:'wh'},
+ {m:'[h]our',ipa:'aʊə',s:'We have one [h]our.',g:'h'},
+ {m:'g[h]ost',ipa:'gəʊst',s:'Boo! I am a g[h]ost!',g:'h'},
+ {m:'We[d]nesday',ipa:'ˈwenzdeɪ',s:'We have English on We[d]nesday.',g:'d'},
+ {m:'lis[t]en',ipa:'ˈlɪsn',s:'Lis[t]en to me!',g:'t'},
+ {m:'cas[t]le',ipa:'ˈkɑːsl',s:'The cas[t]le is old.',g:'t'},
+ {m:'Chris[t]mas',ipa:'ˈkrɪsməs',s:'Merry Chris[t]mas!',g:'t'},
+ {m:'i[s]land',ipa:'ˈaɪlənd',s:'The i[s]land is small.',g:'s'},
+ {m:'si[g]n',ipa:'saɪn',s:'Read the si[g]n.',g:'g'},
+ {m:'desi[g]n',ipa:'dɪˈzaɪn',s:'I like this desi[g]n.',g:'g'},
+ {m:'wa[l]k',ipa:'wɔːk',s:'Let’s wa[l]k home.',g:'l'},
+ {m:'ta[l]k',ipa:'tɔːk',s:'Can we ta[l]k?',g:'l'},
+ {m:'ha[l]f',ipa:'hɑːf',s:'Give me ha[l]f.',g:'l'},
+ {m:'b[u]ild',ipa:'bɪld',s:'Let’s b[u]ild a snowman.',g:'u'}
+];
+var RULES={kn:'In kn-, the k is silent.',wr:'In wr-, the w is silent.',mb:'After m at the end, the b is silent.',gh:'The gh is silent.',wh:'In wh-, the h is silent.',h:'The h is silent.',d:'The d is silent.',t:'The t is silent.',s:'The s is silent.',g:'The g is silent.',l:'The l is silent.',u:'The u is silent.'};
+var TW=[
+ 'Ei[gh]t w[h]ite w[h]ales wa[l]k at ni[gh]t.',
+ 'Nobody [k]nows [w]ho [k]nocks at ni[gh]t.',
+ '[W]rite the ri[gh]t word ri[gh]t now.',
+ 'The lam[b] can clim[b] the cas[t]le.'
+];
+var SPEEDS=['Slow','Normal','Fast'];
+
+function $(id){return document.getElementById(id);}
+function mk(s){return s.replace(/\S+/g,function(w){return '<span class="w">'+w.replace(/\[([^\]]+)\]/g,'<span class="si">$1</span>')+'</span>';});}
+function mkSent(w){
+  var target=plain(w.m).toLowerCase();
+  return w.s.replace(/[A-Za-z\[\]\u2019']+/g,function(t){
+    return plain(t).toLowerCase()===target?'<mark class="target">'+mk(t)+'</mark>':mk(t);
+  });
+}
+function plain(s){return s.replace(/[\[\]]/g,'');}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+
+var S={tab:'game',names:['Student','Teacher'],scores:[0,0],turn:0,cards:[],hard:false,sound:true,open:-1,over:false,tw:[]};
+function nm(p){return (S.names[p]||'').trim()||(p===0?'Player 1':'Player 2');}
+
+/* sound */
+var AC=null;
+function ac(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){AC=null;}return AC;}
+function ding(){
+  if(!S.sound)return;var c=ac();if(!c)return;
+  try{[660,990].forEach(function(f,k){var o=c.createOscillator(),g=c.createGain(),t=c.currentTime+k*0.11;
+    o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.18,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.28);
+    o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.32);});}catch(e){}
+}
+function boomSound(){
+  if(!S.sound)return;var c=ac();if(!c)return;
+  try{
+    var n=Math.floor(c.sampleRate*0.7),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
+    for(var i=0;i<n;i++){d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);}
+    var s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+    s.buffer=b;f.type='lowpass';f.frequency.value=700;g.gain.value=0.5;s.connect(f);f.connect(g);g.connect(c.destination);s.start();
+    var o=c.createOscillator(),og=c.createGain(),t=c.currentTime;
+    o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(40,t+0.5);
+    og.gain.setValueAtTime(0.5,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.55);o.connect(og);og.connect(c.destination);o.start(t);o.stop(t+0.6);
+  }catch(e){}
+}
+
+/* game */
+function newGame(){
+  var idx=shuffle(POOL.map(function(_,i){return i;})).slice(0,13);
+  var cards=idx.map(function(i){return {k:'w',i:i,st:'hidden'};});
+  for(var b=0;b<3;b++)cards.push({k:'b',st:'hidden'});
+  S.cards=shuffle(cards);S.scores=[0,0];S.turn=0;S.open=-1;S.over=false;
+}
+function renderBoard(){
+  var h='';
+  S.cards.forEach(function(c,i){
+    if(c.st==='hidden')h+='<button class="tile" type="button" data-i="'+i+'" aria-label="Card '+(i+1)+'"><svg class="gh" viewBox="0 0 64 72" aria-hidden="true"><use href="#ghost"/></svg><span class="num">'+(i+1)+'</span></button>';
+    else if(c.st==='done')h+='<div class="tile done"><span class="dw">'+mk(POOL[c.i].m)+'</span><span class="ok">✓</span></div>';
+    else h+='<div class="tile boomed" aria-label="Exploded bomb">💥</div>';
+  });
+  $('board').innerHTML=h;
+}
+function renderScores(){
+  [0,1].forEach(function(p){
+    $('sc'+p).textContent=S.scores[p];
+    var on=(S.turn===p&&!S.over);
+    $('pl'+p).classList.toggle('on',on);
+    $('turn'+p).hidden=!on;
+  });
+}
+function renderStatus(){
+  var w=0,b=0;
+  S.cards.forEach(function(c,i){if(c.k==='w'&&c.st!=='done')w++;if(c.k==='b'&&c.st==='hidden')b++;});
+  $('wLeft').textContent=w;$('bLeft').textContent=b;
+}
+function renderAll(){renderBoard();renderScores();renderStatus();}
+function showSheet(html,cls){
+  var p=$('panel');p.className='panel '+(cls||'');p.innerHTML=html;$('sheet').hidden=false;
+  var f=p.querySelector('button');if(f)try{f.focus({preventScroll:true});}catch(e){}
+}
+function hideSheet(){$('sheet').hidden=true;}
+function openCard(i){
+  var c=S.cards[i];if(!c||c.st!=='hidden')return;
+  S.open=i;
+  if(c.k==='b'){explode(i);return;}
+  var w=POOL[c.i];
+  showSheet(
+    '<p class="who"><span class="dot d'+S.turn+'"></span>'+esc(nm(S.turn))+' reads</p>'+
+    '<p class="hint">Read the sentence. Say the highlighted word the right way. Skip the red letters.</p>'+
+    '<div class="sentence">'+mkSent(w)+'</div>'+
+    '<div class="snd" id="snd" hidden><span class="ipa">/'+w.ipa+'/</span></div>'+
+    '<button class="btn" type="button" data-a="sound" id="bSound">Show the sound</button>'+
+    '<div class="acts"><button class="btn good" type="button" data-a="w10">Word right +10</button><button class="btn good" type="button" data-a="w15">Whole sentence +15</button><button class="btn again" type="button" data-a="again">Not yet</button></div>'
+  );
+}
+function flash(p,txt){
+  var el=document.createElement('span');el.className='gain';el.textContent=txt;
+  $('pl'+p).appendChild(el);setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},1200);
+}
+function explode(i){
+  var c=S.cards[i];c.st='boom';
+  var lost=S.scores[S.turn],name=esc(nm(S.turn));S.scores[S.turn]=0;
+  boomSound();
+  showSheet('<div class="burst" aria-hidden="true">💥</div><h2>BOOM!</h2><p class="big">'+(lost>0?name+' lost '+lost+' points.':name+' had no points. Phew!')+'</p><button class="btn solid" type="button" data-a="next">Next turn</button>','boomp');
+  renderBoard();renderScores();
+  var pl=$('pl'+S.turn);pl.classList.remove('shake');void pl.offsetWidth;pl.classList.add('shake');
+  renderStatus();
+}
+function showEnd(){
+  var a=S.scores[0],b=S.scores[1],msg;
+  if(a===b)msg='A draw!';else msg=esc(nm(a>b?0:1))+' wins!';
+  showSheet('<h2>'+msg+'</h2><div class="final"><div><span>'+esc(nm(0))+'</span><b>'+a+'</b></div><div><span>'+esc(nm(1))+'</span><b>'+b+'</b></div></div><div class="endacts"><button class="btn solid" type="button" data-a="again-game">Play again</button><button class="btn" type="button" data-a="to-tw">Ghost twisters</button></div>','boomp');
+}
+function finishTurn(){
+  hideSheet();S.open=-1;
+  var left=S.cards.some(function(c){return c.k==='w'&&c.st!=='done';});
+  if(!left){S.over=true;renderAll();showEnd();return;}
+  S.turn=1-S.turn;renderAll();
+}
+
+/* twisters */
+function renderTw(){
+  var h='';
+  TW.forEach(function(t,i){
+    var done=S.tw[i].every(Boolean);
+    h+='<article class="tw'+(done?' done':'')+'"><p class="twt">'+mk(t)+'</p><div class="steps">'+
+      SPEEDS.map(function(s,k){return '<button class="step" type="button" data-tw="'+i+'" data-k="'+k+'" aria-pressed="'+(S.tw[i][k]?'true':'false')+'">'+s+'</button>';}).join('')+
+      '</div></article>';
+  });
+  $('twlist').innerHTML=h;
+}
+
+/* tabs */
+function setTab(t,fromHash){
+  if(t!=='game'&&t!=='twisters')t='game';
+  S.tab=t;
+  $('p-game').hidden=(t!=='game');$('p-twisters').hidden=(t!=='twisters');
+  ['game','twisters'].forEach(function(k){$('t-'+k).setAttribute('aria-selected',k===t?'true':'false');});
+  if(!fromHash&&location.hash!=='#'+t){try{location.hash=t;}catch(e){}}
+}
+function applyToggles(){
+  document.body.classList.toggle('hard',S.hard);
+  $('hardBtn').setAttribute('aria-pressed',S.hard?'true':'false');
+  $('soundBtn').setAttribute('aria-pressed',S.sound?'true':'false');
+  $('soundBtn').textContent=S.sound?'Sound on':'Sound off';
+}
+
+function bind(){
+  $('board').addEventListener('click',function(e){var b=e.target.closest('button.tile');if(b)openCard(+b.getAttribute('data-i'));});
+  $('panel').addEventListener('click',function(e){
+    var b=e.target.closest('[data-a]');if(!b)return;var a=b.getAttribute('data-a');
+    if(a==='sound'){$('panel').classList.add('reveal');$('snd').hidden=false;b.hidden=true;return;}
+    if(a==='w10'||a==='w15'){var pts=a==='w10'?10:15;S.scores[S.turn]+=pts;S.cards[S.open].st='done';flash(S.turn,'+'+pts);ding();finishTurn();return;}
+    if(a==='again'||a==='next'){finishTurn();return;}
+    if(a==='again-game'){newGame();hideSheet();renderAll();return;}
+    if(a==='to-tw'){hideSheet();setTab('twisters');return;}
+  });
+  [0,1].forEach(function(p){$('pn'+p).addEventListener('input',function(){S.names[p]=this.value;renderStatus();});});
+  $('newGame').addEventListener('click',function(){newGame();hideSheet();renderAll();});
+  $('hardBtn').addEventListener('click',function(){S.hard=!S.hard;applyToggles();});
+  $('soundBtn').addEventListener('click',function(){S.sound=!S.sound;applyToggles();});
+  document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click',function(){setTab(b.getAttribute('data-tab'));});});
+  window.addEventListener('hashchange',function(){setTab(location.hash.replace('#',''),true);});
+  $('twlist').addEventListener('click',function(e){
+    var b=e.target.closest('.step');if(!b)return;
+    var i=+b.getAttribute('data-tw'),k=+b.getAttribute('data-k');S.tw[i][k]=!S.tw[i][k];
+    if(S.tw[i].every(Boolean))ding();renderTw();
+  });
+}
+
+function start(data){
+  if(data&&data.cards&&data.cards.length){S=Object.assign(S,data);S.open=-1;}
+  else newGame();
+  if(!S.tw||S.tw.length!==TW.length)S.tw=TW.map(function(){return [false,false,false];});
+  $('pn0').value=S.names[0];$('pn1').value=S.names[1];
+  var h=location.hash.replace('#','');if(h)S.tab=h;
+  bind();applyToggles();renderAll();renderTw();setTab(S.tab,true);
+  if(S.over)showEnd();
+  if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(function(){return JSON.parse(JSON.stringify(S));});
+}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);
+else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
+})();
+</script>
+</body>
+</html>
